@@ -286,6 +286,8 @@
     dashCooldown: 0,
     dashTimer: 0,
     animTime: 0,
+    scaleX: 1,
+    scaleY: 1,
     trail: [],
   };
 
@@ -331,7 +333,11 @@
     player.dashCooldown = 0;
     player.dashTimer = 0;
     player.animTime = 0;
+    player.scaleX = 1;
+    player.scaleY = 1;
     player.trail = [];
+    swapAnim = null;
+    swapEffect = null;
     shadowChar.x = Math.max(8, lvl.start.x - shadowChar.followDistance);
     shadowChar.y = lvl.start.y;
     shadowChar.vx = 0;
@@ -378,6 +384,9 @@
         size: 2 + Math.random() * 3,
         color,
       });
+    }
+    if (particles.length > 150) {
+      particles.splice(0, particles.length - 150);
     }
   }
 
@@ -793,6 +802,8 @@
       player.onGround = false;
       player.coyoteTimer = 0;
       player.jumpBuffer = 0;
+      player.scaleX = 0.78;
+      player.scaleY = 1.24;
       sfx.jump();
       spawnParticles(player.x + player.w / 2, player.y + player.h, isAirJump ? "#38bdf8" : "#e2e8f0", 7);
     }
@@ -833,6 +844,10 @@
             sfx.jump();
             spawnParticles(player.x + player.w / 2, plat.y, "#10b981", 12);
           } else {
+            if (!player.onGround && player.vy > 3) {
+              player.scaleX = 1.22;
+              player.scaleY = 0.78;
+            }
             player.vy = 0;
             player.onGround = true;
             player.airJumps = 1;
@@ -848,6 +863,10 @@
         }
       }
     }
+
+    // Ease squash & stretch back to normal
+    player.scaleX += (1 - player.scaleX) * 0.2;
+    player.scaleY += (1 - player.scaleY) * 0.2;
 
     // Trail
     player.trail.push({ x: player.x, y: player.y, realm });
@@ -1180,6 +1199,10 @@
     const bodyFill = realm === "light" ? "#e2e8f0" : "#1e1b2e";
     const cloakFill = realm === "light" ? "#0284c7" : "#7e22ce";
 
+    // Ease squash & stretch back to normal
+    player.scaleX += (1 - player.scaleX) * 0.2;
+    player.scaleY += (1 - player.scaleY) * 0.2;
+
     // Trail
     for (let i = 0; i < player.trail.length; i++) {
       const t = player.trail[i];
@@ -1194,7 +1217,7 @@
     const cx = player.x + player.w / 2;
     const cy = player.y + player.h / 2;
     ctx.translate(cx, cy);
-    ctx.scale(player.facing, 1);
+    ctx.scale(player.facing * player.scaleX, player.scaleY);
 
     // Subtle glow behind sprite so it stands out clearly on dark platforms
     ctx.shadowColor = accent;
