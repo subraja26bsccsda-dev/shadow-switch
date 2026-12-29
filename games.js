@@ -268,6 +268,7 @@
   };
   let particles = [];
   let swapEffect = null; // { x1, y1, x2, y2, life }
+  let swapAnim = null; // { active, progress, duration, pStartX, pStartY, sStartX, sStartY }
   let orbsState = [];
   const ambientMotes = Array.from({ length: 36 }, () => ({
     x: Math.random() * WIDTH,
@@ -332,6 +333,30 @@
 
   function switchRealm() {
     if (gameState !== "playing") return;
+
+    // Smooth position-exchange animation
+    if (swapAnim && swapAnim.active) {
+      swapAnim.progress++;
+      const t = Math.min(1, swapAnim.progress / swapAnim.duration);
+      // Ease-in-out cubic
+      const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+      player.x = swapAnim.pStartX + (swapAnim.sStartX - swapAnim.pStartX) * ease;
+      player.y = swapAnim.pStartY + (swapAnim.sStartY - swapAnim.pStartY) * ease;
+      player.vx = 0;
+      player.vy = 0;
+
+      shadowChar.x = swapAnim.sStartX + (swapAnim.pStartX - swapAnim.sStartX) * ease;
+      shadowChar.y = swapAnim.sStartY + (swapAnim.pStartY - swapAnim.sStartY) * ease;
+      shadowChar.bobTime += 0.15;
+
+      if (t >= 1) {
+        swapAnim = null;
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#38bdf8", 10);
+        spawnParticles(shadowChar.x + shadowChar.w / 2, shadowChar.y + shadowChar.h / 2, "#a855f7", 10);
+      }
+      return;
+    }
     realm = realm === "light" ? "shadow" : "light";
     transitionAlpha = 0.45;
     if (realm === "light") {
@@ -373,30 +398,27 @@
       }
     }
     if (e.code === "KeyE" && !e.repeat) {
-      if (gameState === "playing") {
-        const oldPX = player.x;
-        const oldPY = player.y;
-        const oldSX = shadowChar.x;
-        const oldSY = shadowChar.y;
+      if (gameState === "playing" && !swapAnim) {
+        swapAnim = {
+          active: true,
+          progress: 0,
+          duration: 16,
+          pStartX: player.x,
+          pStartY: player.y,
+          sStartX: Math.max(0, Math.min(WIDTH - player.w, shadowChar.x)),
+          sStartY: Math.max(0, Math.min(HEIGHT - player.h, shadowChar.y)),
+        };
 
-        // Exchange positions between player and shadow character
-        player.x = Math.max(0, Math.min(WIDTH - player.w, oldSX));
-        player.y = Math.max(0, Math.min(HEIGHT - player.h, oldSY));
-        player.vy = 0;
-
-        shadowChar.x = oldPX;
-        shadowChar.y = oldPY;
-
-        // Visual & audio feedback
+        // Visual & audio feedback at start of swap
         sfx.switchLight();
-        transitionAlpha = 0.25;
-        spawnParticles(oldPX + player.w / 2, oldPY + player.h / 2, "#a855f7", 16);
-        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#38bdf8", 16);
+        transitionAlpha = 0.22;
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#38bdf8", 14);
+        spawnParticles(shadowChar.x + shadowChar.w / 2, shadowChar.y + shadowChar.h / 2, "#a855f7", 14);
         swapEffect = {
-          x1: oldPX + player.w / 2,
-          y1: oldPY + player.h / 2,
-          x2: player.x + player.w / 2,
-          y2: player.y + player.h / 2,
+          x1: player.x + player.w / 2,
+          y1: player.y + player.h / 2,
+          x2: shadowChar.x + shadowChar.w / 2,
+          y2: shadowChar.y + shadowChar.h / 2,
           life: 1,
         };
       }
@@ -477,6 +499,30 @@
     }
 
     if (gameState !== "playing") return;
+
+    // Smooth position-exchange animation
+    if (swapAnim && swapAnim.active) {
+      swapAnim.progress++;
+      const t = Math.min(1, swapAnim.progress / swapAnim.duration);
+      // Ease-in-out cubic
+      const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+      player.x = swapAnim.pStartX + (swapAnim.sStartX - swapAnim.pStartX) * ease;
+      player.y = swapAnim.pStartY + (swapAnim.sStartY - swapAnim.pStartY) * ease;
+      player.vx = 0;
+      player.vy = 0;
+
+      shadowChar.x = swapAnim.sStartX + (swapAnim.pStartX - swapAnim.sStartX) * ease;
+      shadowChar.y = swapAnim.sStartY + (swapAnim.pStartY - swapAnim.sStartY) * ease;
+      shadowChar.bobTime += 0.15;
+
+      if (t >= 1) {
+        swapAnim = null;
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#38bdf8", 10);
+        spawnParticles(shadowChar.x + shadowChar.w / 2, shadowChar.y + shadowChar.h / 2, "#a855f7", 10);
+      }
+      return;
+    }
 
     const lvl = LEVELS[currentLevelIdx];
 
@@ -979,6 +1025,32 @@
     drawPortal(lvl.portal, allCollected, time);
     drawShadowCharacter();
     drawPlayer();
+
+    // Visual aura rings around both characters during active swap animation
+    if (swapAnim && swapAnim.active) {
+      const t = swapAnim.progress / swapAnim.duration;
+      const ringRadius = 22 + Math.sin(t * Math.PI) * 14;
+
+      ctx.save();
+      ctx.globalAlpha = 0.85 * (1 - t * 0.3);
+      ctx.lineWidth = 3;
+
+      // Ring around player
+      ctx.strokeStyle = "#38bdf8";
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(player.x + player.w / 2, player.y + player.h / 2, ringRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Ring around shadow character
+      ctx.strokeStyle = "#a855f7";
+      ctx.shadowColor = "#a855f7";
+      ctx.beginPath();
+      ctx.arc(shadowChar.x + shadowChar.w / 2, shadowChar.y + shadowChar.h / 2, ringRadius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Swap beam visual feedback
     if (swapEffect) {
