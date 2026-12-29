@@ -132,6 +132,7 @@
       ],
       hazards: [
         { x: 295, y: 404, w: 60, h: 16, realm: "light" },
+        { x: 480, y: 310, w: 24, h: 24, realm: "both", type: "saw", moveX: 45, moveSpeed: 0.003 },
       ],
       orbs: [
         { x: 325, y: 375, realm: "shadow" },
@@ -155,6 +156,7 @@
       hazards: [
         { x: 255, y: 424, w: 60, h: 16, realm: "shadow" },
         { x: 575, y: 304, w: 60, h: 16, realm: "shadow" },
+        { x: 440, y: 320, w: 24, h: 24, realm: "both", type: "saw", moveY: 36, moveSpeed: 0.0035 },
       ],
       orbs: [
         { x: 285, y: 395, realm: "light" },
@@ -178,6 +180,7 @@
       ],
       hazards: [
         { x: 455, y: 184, w: 70, h: 16, realm: "light" },
+        { x: 310, y: 340, w: 24, h: 24, realm: "shadow", type: "saw", moveX: 60, moveSpeed: 0.0032 },
       ],
       orbs: [
         { x: 150, y: 285, realm: "shadow" },
@@ -203,6 +206,7 @@
       hazards: [
         { x: 365, y: 354, w: 50, h: 16, realm: "shadow" },
         { x: 565, y: 244, w: 60, h: 16, realm: "light" },
+        { x: 460, y: 290, w: 26, h: 26, realm: "both", type: "saw", moveY: 45, moveSpeed: 0.004 },
       ],
       orbs: [
         { x: 240, y: 245, realm: "shadow" },
@@ -590,6 +594,18 @@
       plat.dy = plat.y - prevY;
     }
 
+    // Update moving hazards / obstacles
+    for (const haz of lvl.hazards) {
+      if (haz.baseX === undefined) haz.baseX = haz.x;
+      if (haz.baseY === undefined) haz.baseY = haz.y;
+      if (haz.moveX) {
+        haz.x = haz.baseX + Math.sin(time * (haz.moveSpeed || 0.003)) * haz.moveX;
+      }
+      if (haz.moveY) {
+        haz.y = haz.baseY + Math.sin(time * (haz.moveSpeed || 0.003)) * haz.moveY;
+      }
+    }
+
     // Dash timers
     if (player.dashCooldown > 0) player.dashCooldown--;
     if (player.dashTimer > 0) {
@@ -858,22 +874,52 @@
     ctx.restore();
   }
 
-  function drawHazard(haz) {
+  function drawHazard(haz, time) {
     const solid = isSolid(haz);
     ctx.save();
     if (!solid) ctx.globalAlpha = 0.2;
 
-    ctx.fillStyle = "#f43f5e";
-    const spikes = Math.max(2, Math.floor(haz.w / 14));
-    const sw = haz.w / spikes;
-    for (let i = 0; i < spikes; i++) {
-      const sx = haz.x + i * sw;
+    if (haz.type === "saw") {
+      const cx = haz.x + haz.w / 2;
+      const cy = haz.y + haz.h / 2;
+      const r = haz.w / 2;
+      ctx.translate(cx, cy);
+      ctx.rotate(time * 0.008);
+      ctx.fillStyle = "#f43f5e";
+      ctx.shadowColor = "#f43f5e";
+      ctx.shadowBlur = solid ? 12 : 0;
+
+      // Saw teeth
+      const teeth = 8;
       ctx.beginPath();
-      ctx.moveTo(sx, haz.y + haz.h);
-      ctx.lineTo(sx + sw / 2, haz.y);
-      ctx.lineTo(sx + sw, haz.y + haz.h);
+      for (let i = 0; i < teeth * 2; i++) {
+        const angle = (i * Math.PI) / teeth;
+        const rad = i % 2 === 0 ? r : r * 0.55;
+        const px = Math.cos(angle) * rad;
+        const py = Math.sin(angle) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
       ctx.closePath();
       ctx.fill();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = "#f43f5e";
+      const spikes = Math.max(2, Math.floor(haz.w / 14));
+      const sw = haz.w / spikes;
+      for (let i = 0; i < spikes; i++) {
+        const sx = haz.x + i * sw;
+        ctx.beginPath();
+        ctx.moveTo(sx, haz.y + haz.h);
+        ctx.lineTo(sx + sw / 2, haz.y);
+        ctx.lineTo(sx + sw, haz.y + haz.h);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -1069,7 +1115,7 @@
 
     const lvl = LEVELS[currentLevelIdx];
     for (const plat of lvl.platforms) drawPlatform(plat);
-    for (const haz of lvl.hazards) drawHazard(haz);
+    for (const haz of lvl.hazards) drawHazard(haz, time);
     for (const orb of orbsState) drawOrb(orb, time);
 
     const allCollected = orbsState.every((o) => o.collected);
