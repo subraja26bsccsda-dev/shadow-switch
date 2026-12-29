@@ -8,8 +8,37 @@
   const hudRealm = document.getElementById("hud-realm");
   const muteBtn = document.getElementById("mute-btn");
 
-  const WIDTH = canvas.width;
-  const HEIGHT = canvas.height;
+  const WIDTH = 960;
+  const HEIGHT = 540;
+
+  // --- Responsive High-DPI Rendering Context ---
+  function resizeCanvas() {
+    const wrap = canvas.parentElement;
+    if (!wrap) return;
+
+    const rect = wrap.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    // Fit 16:9 logical world inside the available container
+    const scale = Math.min(rect.width / WIDTH, rect.height / HEIGHT);
+    const displayW = Math.floor(WIDTH * scale);
+    const displayH = Math.floor(HEIGHT * scale);
+
+    canvas.style.width = `${displayW}px`;
+    canvas.style.height = `${displayH}px`;
+
+    canvas.width = Math.max(1, Math.floor(displayW * dpr));
+    canvas.height = Math.max(1, Math.floor(displayH * dpr));
+
+    // Map logical 960x540 coordinates to the scaled backing store
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  }
+
+  window.addEventListener("resize", resizeCanvas);
+  if (typeof ResizeObserver !== "undefined" && canvas.parentElement) {
+    new ResizeObserver(resizeCanvas).observe(canvas.parentElement);
+  }
+  resizeCanvas();
 
   // --- Web Audio Synthesizer ---
   let audioCtx = null;
