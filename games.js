@@ -172,7 +172,7 @@
       portal: { x: 860, y: 410 },
       platforms: [
         { x: 0, y: 480, w: 180, h: 60, realm: "both" },
-        { x: 210, y: 410, w: 120, h: 20, realm: "light" },
+        { x: 210, y: 410, w: 120, h: 20, realm: "light", bounce: true },
         { x: 90, y: 330, w: 120, h: 20, realm: "shadow" },
         { x: 230, y: 250, w: 120, h: 20, realm: "light" },
         { x: 410, y: 200, w: 160, h: 20, realm: "both", moveY: 28, moveSpeed: 0.002 },
@@ -197,7 +197,7 @@
       platforms: [
         { x: 0, y: 480, w: 150, h: 60, realm: "both" },
         { x: 190, y: 430, w: 100, h: 18, realm: "shadow" },
-        { x: 340, y: 370, w: 100, h: 18, realm: "light" },
+        { x: 340, y: 370, w: 100, h: 18, realm: "light", bounce: true },
         { x: 190, y: 290, w: 100, h: 18, realm: "shadow" },
         { x: 360, y: 220, w: 120, h: 18, realm: "light" },
         { x: 540, y: 260, w: 110, h: 18, realm: "shadow", moveX: 50, moveSpeed: 0.0025 },
@@ -694,10 +694,17 @@
       if (rectsOverlap(player, plat)) {
         if (player.vy > 0) {
           player.y = plat.y - player.h;
-          player.vy = 0;
-          player.onGround = true;
-          if (plat.dx) player.x += plat.dx;
-          if (plat.dy) player.y += plat.dy;
+          if (plat.bounce) {
+            player.vy = -15.2;
+            player.onGround = false;
+            sfx.jump();
+            spawnParticles(player.x + player.w / 2, plat.y, "#10b981", 12);
+          } else {
+            player.vy = 0;
+            player.onGround = true;
+            if (plat.dx) player.x += plat.dx;
+            if (plat.dy) player.y += plat.dy;
+          }
         } else if (player.vy < 0) {
           player.y = plat.y + plat.h;
           player.vy = 0;
@@ -873,8 +880,8 @@
     ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
 
     if (solid) {
-      // Glowing top rim
-      ctx.fillStyle = rimColor;
+      // Glowing top rim (emerald for bounce pads)
+      ctx.fillStyle = plat.bounce ? "#10b981" : rimColor;
       ctx.fillRect(plat.x, plat.y, plat.w, 3);
 
       // Subtle inner bevel
