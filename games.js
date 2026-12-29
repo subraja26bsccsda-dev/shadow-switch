@@ -147,7 +147,7 @@
       platforms: [
         { x: 0, y: 480, w: 170, h: 60, realm: "both" },
         { x: 230, y: 440, w: 110, h: 20, realm: "light" },
-        { x: 390, y: 380, w: 110, h: 20, realm: "shadow" },
+        { x: 390, y: 380, w: 110, h: 20, realm: "shadow", moveX: 45, moveSpeed: 0.0022 },
         { x: 550, y: 320, w: 110, h: 20, realm: "light" },
         { x: 710, y: 390, w: 100, h: 20, realm: "shadow" },
         { x: 810, y: 480, w: 150, h: 60, realm: "both" },
@@ -172,7 +172,7 @@
         { x: 210, y: 410, w: 120, h: 20, realm: "light" },
         { x: 90, y: 330, w: 120, h: 20, realm: "shadow" },
         { x: 230, y: 250, w: 120, h: 20, realm: "light" },
-        { x: 410, y: 200, w: 160, h: 20, realm: "both" },
+        { x: 410, y: 200, w: 160, h: 20, realm: "both", moveY: 28, moveSpeed: 0.002 },
         { x: 620, y: 260, w: 120, h: 20, realm: "shadow" },
         { x: 780, y: 480, w: 180, h: 60, realm: "both" },
       ],
@@ -196,7 +196,7 @@
         { x: 340, y: 370, w: 100, h: 18, realm: "light" },
         { x: 190, y: 290, w: 100, h: 18, realm: "shadow" },
         { x: 360, y: 220, w: 120, h: 18, realm: "light" },
-        { x: 540, y: 260, w: 110, h: 18, realm: "shadow" },
+        { x: 540, y: 260, w: 110, h: 18, realm: "shadow", moveX: 50, moveSpeed: 0.0025 },
         { x: 690, y: 200, w: 110, h: 18, realm: "light" },
         { x: 820, y: 190, w: 140, h: 22, realm: "both" },
       ],
@@ -246,6 +246,8 @@
     onGround: false,
     coyoteTimer: 0,
     jumpBuffer: 0,
+    dashCooldown: 0,
+    dashTimer: 0,
     animTime: 0,
     trail: [],
   };
@@ -286,6 +288,8 @@
     player.onGround = false;
     player.coyoteTimer = 0;
     player.jumpBuffer = 0;
+    player.dashCooldown = 0;
+    player.dashTimer = 0;
     player.animTime = 0;
     player.trail = [];
     shadowChar.x = Math.max(8, lvl.start.x - shadowChar.followDistance);
@@ -367,6 +371,14 @@
         switchRealm();
       }
     }
+    if ((e.code === "KeyE" || e.code === "KeyF") && !e.repeat) {
+      if (gameState === "playing" && player.dashCooldown <= 0) {
+        player.dashTimer = 9;
+        player.dashCooldown = 45;
+        sfx.switchShadow();
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#38bdf8", 12);
+      }
+    }
     if (e.code === "KeyR" && !e.repeat) {
       if (gameState === "victory") {
         deaths = 0;
@@ -408,7 +420,7 @@
     );
   }
 
-  function update() {
+  function update(time) {
     if (shakeTime > 0) shakeTime--;
     if (transitionAlpha > 0) transitionAlpha = Math.max(0, transitionAlpha - 0.04);
 
@@ -434,8 +446,29 @@
 
     const lvl = LEVELS[currentLevelIdx];
 
-    // Horizontal movement
-    if (keys.left && !keys.right) {
+    // Update moving platforms
+    for (const plat of lvl.platforms) {
+      if (plat.baseX === undefined) plat.baseX = plat.x;
+      if (plat.baseY === undefined) plat.baseY = plat.y;
+      const prevX = plat.x;
+      const prevY = plat.y;
+      if (plat.moveX) {
+        plat.x = plat.baseX + Math.sin(time * (plat.moveSpeed || 0.002)) * plat.moveX;
+      }
+      if (plat.moveY) {
+        plat.y = plat.baseY + Math.sin(time * (plat.moveSpeed || 0.002)) * plat.moveY;
+      }
+      plat.dx = plat.x - prevX;
+      plat.dy = plat.y - prevY;
+    }
+
+    // Dash timers
+    if (player.dashCooldown > 0) player.dashCooldown--;
+    if (player.dashTimer > 0) {
+      player.dashTimer--;
+      player.vx = player.facing * 10.5;
+      player.vy = 0;
+    } else if (keys.left && !keys.right) {
       player.vx = -player.speed;
       player.facing = -1;
     } else if (keys.right && !keys.left) {
@@ -504,6 +537,8 @@
           player.y = plat.y - player.h;
           player.vy = 0;
           player.onGround = true;
+          if (plat.dx) player.x += plat.dx;
+          if (plat.dy) player.y += plat.dy;
         } else if (player.vy < 0) {
           player.y = plat.y + plat.h;
           player.vy = 0;
@@ -945,7 +980,7 @@
   }
 
   function loop(time) {
-    update();
+    update(time);
     render(time);
     requestAnimationFrame(loop);
   }
