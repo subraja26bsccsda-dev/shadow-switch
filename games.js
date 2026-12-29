@@ -489,8 +489,12 @@
       }
     }
 
-    // Move Y & resolve
+    // Move Y & resolve (prevent moving above the top of the canvas)
     player.y += player.vy;
+    if (player.y < 0) {
+      player.y = 0;
+      player.vy = 0;
+    }
     player.onGround = false;
 
     for (const plat of lvl.platforms) {
