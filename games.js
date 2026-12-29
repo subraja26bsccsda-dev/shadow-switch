@@ -242,6 +242,14 @@
 
   let orbsState = [];
   let particles = [];
+  const ambientMotes = Array.from({ length: 36 }, () => ({
+    x: Math.random() * WIDTH,
+    y: Math.random() * HEIGHT,
+    r: 0.8 + Math.random() * 1.8,
+    vx: (Math.random() - 0.5) * 0.25,
+    vy: -0.15 - Math.random() * 0.35,
+    alpha: 0.15 + Math.random() * 0.35,
+  }));
 
   function loadLevel(idx) {
     currentLevelIdx = idx;
@@ -374,6 +382,15 @@
     if (shakeTime > 0) shakeTime--;
     if (transitionAlpha > 0) transitionAlpha = Math.max(0, transitionAlpha - 0.04);
 
+    // Update ambient motes
+    for (const m of ambientMotes) {
+      m.x += m.vx;
+      m.y += m.vy;
+      if (m.y < -5) m.y = HEIGHT + 5;
+      if (m.x < -5) m.x = WIDTH + 5;
+      if (m.x > WIDTH + 5) m.x = -5;
+    }
+
     // Update particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -505,35 +522,84 @@
   }
 
   // --- Rendering ---
-  function drawBackground() {
+  function drawBackground(time) {
+    // Deep dark shadow-themed sky
+    const grad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
     if (realm === "light") {
-      const grad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-      grad.addColorStop(0, "#e0f2fe");
-      grad.addColorStop(1, "#bae6fd");
-      ctx.fillStyle = grad;
+      grad.addColorStop(0, "#091326");
+      grad.addColorStop(0.55, "#0f223d");
+      grad.addColorStop(1, "#07101f");
     } else {
-      const grad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-      grad.addColorStop(0, "#0f0a1e");
-      grad.addColorStop(1, "#1e1035");
-      ctx.fillStyle = grad;
+      grad.addColorStop(0, "#07040f");
+      grad.addColorStop(0.55, "#15092b");
+      grad.addColorStop(1, "#090414");
     }
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    // Subtle grid
-    ctx.strokeStyle = realm === "light" ? "rgba(14, 116, 144, 0.08)" : "rgba(192, 132, 252, 0.08)";
+    // Eclipse Moon
+    const moonX = WIDTH * 0.78;
+    const moonY = HEIGHT * 0.22;
+    const coronaColor = realm === "light" ? "rgba(56, 189, 248, 0.22)" : "rgba(192, 132, 252, 0.26)";
+    const moonGlow = ctx.createRadialGradient(moonX, moonY, 26, moonX, moonY, 110);
+    moonGlow.addColorStop(0, coronaColor);
+    moonGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = moonGlow;
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 110, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eclipse core & rim
+    ctx.fillStyle = "#05060c";
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = realm === "light" ? "rgba(56, 189, 248, 0.65)" : "rgba(192, 132, 252, 0.75)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Distant silhouette monoliths / ruins
+    ctx.fillStyle = realm === "light" ? "rgba(6, 14, 28, 0.65)" : "rgba(10, 5, 22, 0.75)";
+    const spires = [
+      { x: 40, w: 55, h: 170 },
+      { x: 130, w: 38, h: 120 },
+      { x: 260, w: 70, h: 200 },
+      { x: 410, w: 45, h: 145 },
+      { x: 560, w: 80, h: 220 },
+      { x: 720, w: 50, h: 160 },
+      { x: 840, w: 65, h: 190 },
+    ];
+    for (const s of spires) {
+      ctx.fillRect(s.x, HEIGHT - s.h, s.w, s.h);
+    }
+
+    // Subtle atmospheric grid
+    ctx.strokeStyle = realm === "light" ? "rgba(56, 189, 248, 0.045)" : "rgba(192, 132, 252, 0.05)";
     ctx.lineWidth = 1;
-    for (let x = 0; x < WIDTH; x += 40) {
+    for (let x = 0; x < WIDTH; x += 48) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, HEIGHT);
       ctx.stroke();
     }
-    for (let y = 0; y < HEIGHT; y += 40) {
+    for (let y = 0; y < HEIGHT; y += 48) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(WIDTH, y);
       ctx.stroke();
     }
+
+    // Ambient drifting motes
+    ctx.save();
+    const moteColor = realm === "light" ? "56, 189, 248" : "192, 132, 252";
+    for (const m of ambientMotes) {
+      const flicker = 0.7 + 0.3 * Math.sin(time * 0.003 + m.x);
+      ctx.fillStyle = `rgba(${moteColor}, ${m.alpha * flicker})`;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawPlatform(plat) {
@@ -544,23 +610,33 @@
       ctx.setLineDash([6, 6]);
     }
 
-    if (plat.realm === "both") {
-      ctx.fillStyle = realm === "light" ? "#1e293b" : "#cbd5e1";
-      ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
-    } else if (plat.realm === "light") {
-      ctx.fillStyle = "#0284c7";
-      ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
-      if (!solid) {
-        ctx.strokeStyle = "#0284c7";
-        ctx.strokeRect(plat.x, plat.y, plat.w, plat.h);
-      }
+    let bodyColor = "#14192b";
+    let rimColor = "#64748b";
+    if (plat.realm === "light") {
+      bodyColor = "#0c2d48";
+      rimColor = "#38bdf8";
+    } else if (plat.realm === "shadow") {
+      bodyColor = "#241142";
+      rimColor = "#c084fc";
+    }
+
+    // Main stone body
+    ctx.fillStyle = bodyColor;
+    ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+
+    if (solid) {
+      // Glowing top rim
+      ctx.fillStyle = rimColor;
+      ctx.fillRect(plat.x, plat.y, plat.w, 3);
+
+      // Subtle inner bevel
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(plat.x + 0.5, plat.y + 0.5, plat.w - 1, plat.h - 1);
     } else {
-      ctx.fillStyle = "#9333ea";
-      ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
-      if (!solid) {
-        ctx.strokeStyle = "#c084fc";
-        ctx.strokeRect(plat.x, plat.y, plat.w, plat.h);
-      }
+      ctx.strokeStyle = rimColor;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(plat.x, plat.y, plat.w, plat.h);
     }
     ctx.restore();
   }
@@ -656,11 +732,11 @@
     const lvl = LEVELS[currentLevelIdx];
     ctx.save();
     ctx.font = "600 14px 'Segoe UI', sans-serif";
-    ctx.fillStyle = realm === "light" ? "rgba(15, 23, 42, 0.75)" : "rgba(241, 245, 249, 0.8)";
+    ctx.fillStyle = "rgba(241, 245, 249, 0.88)";
     ctx.fillText(lvl.name, 18, 28);
 
     ctx.font = "400 13px 'Segoe UI', sans-serif";
-    ctx.fillStyle = realm === "light" ? "rgba(15, 23, 42, 0.6)" : "rgba(203, 213, 225, 0.68)";
+    ctx.fillStyle = "rgba(203, 213, 225, 0.72)";
     ctx.fillText(lvl.hint, 18, 48);
     ctx.restore();
 
@@ -689,7 +765,7 @@
       ctx.translate(dx, dy);
     }
 
-    drawBackground();
+    drawBackground(time);
 
     const lvl = LEVELS[currentLevelIdx];
     for (const plat of lvl.platforms) drawPlatform(plat);
@@ -714,6 +790,20 @@
       ctx.fillStyle = realm === "light" ? `rgba(56, 189, 248, ${transitionAlpha})` : `rgba(192, 132, 252, ${transitionAlpha})`;
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
     }
+
+    // Atmospheric vignette
+    const vig = ctx.createRadialGradient(
+      WIDTH / 2,
+      HEIGHT / 2,
+      WIDTH * 0.28,
+      WIDTH / 2,
+      HEIGHT / 2,
+      WIDTH * 0.65
+    );
+    vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+    vig.addColorStop(1, "rgba(3, 4, 10, 0.55)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
     ctx.restore();
     drawOverlayText();
