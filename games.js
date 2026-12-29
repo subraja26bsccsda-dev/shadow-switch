@@ -399,14 +399,29 @@
     }
     if (e.code === "KeyE" && !e.repeat) {
       if (gameState === "playing" && !swapAnim) {
+        // Validate safe landing positions before switching
+        const targetPX = Math.max(0, Math.min(WIDTH - player.w, shadowChar.x));
+        const targetPY = Math.max(0, Math.min(HEIGHT - player.h, shadowChar.y));
+        const targetSX = Math.max(0, Math.min(WIDTH - shadowChar.w, player.x));
+        const targetSY = Math.max(0, Math.min(HEIGHT - shadowChar.h, player.y));
+
+        if (
+          !isSafePosition(targetPX, targetPY, player.w, player.h) ||
+          !isSafePosition(targetSX, targetSY, shadowChar.w, shadowChar.h)
+        ) {
+          // Blocked: destination is inside a solid platform or hazard
+          spawnParticles(shadowChar.x + shadowChar.w / 2, shadowChar.y + shadowChar.h / 2, "#f43f5e", 8);
+          return;
+        }
+
         swapAnim = {
           active: true,
           progress: 0,
           duration: 16,
           pStartX: player.x,
           pStartY: player.y,
-          sStartX: Math.max(0, Math.min(WIDTH - player.w, shadowChar.x)),
-          sStartY: Math.max(0, Math.min(HEIGHT - player.h, shadowChar.y)),
+          sStartX: targetPX,
+          sStartY: targetPY,
         };
 
         // Visual & audio feedback at start of swap
@@ -470,6 +485,39 @@
       a.y < b.y + b.h &&
       a.y + a.h > b.y
     );
+  }
+
+  function isSafePosition(x, y, w, h) {
+    if (x < 0 || x + w > WIDTH || y < 0 || y + h > HEIGHT) return false;
+    const box = { x, y, w, h };
+    const lvl = LEVELS[currentLevelIdx];
+    for (const plat of lvl.platforms) {
+      if (isSolid(plat) && rectsOverlap(box, plat)) return false;
+    }
+    for (const haz of lvl.hazards) {
+      if (isSolid(haz) && rectsOverlap(box, haz)) return false;
+    }
+    return true;
+  }
+
+  function resolveShadowCollisions(prevX, prevY) {
+    const lvl = LEVELS[currentLevelIdx];
+    shadowChar.x = Math.max(0, Math.min(WIDTH - shadowChar.w, shadowChar.x));
+    shadowChar.y = Math.max(0, Math.min(HEIGHT - shadowChar.h, shadowChar.y));
+
+    for (const plat of lvl.platforms) {
+      if (!isSolid(plat)) continue;
+      if (rectsOverlap(shadowChar, plat)) {
+        // Push shadow out along the axis with smaller penetration
+        const overlapX = Math.min(shadowChar.x + shadowChar.w - plat.x, plat.x + plat.w - shadowChar.x);
+        const overlapY = Math.min(shadowChar.y + shadowChar.h - plat.y, plat.y + plat.h - shadowChar.y);
+        if (overlapX < overlapY) {
+          shadowChar.x = prevX < plat.x ? plat.x - shadowChar.w : plat.x + plat.w;
+        } else {
+          shadowChar.y = prevY < plat.y ? plat.y - shadowChar.h : plat.y + plat.h;
+        }
+      }
+    }
   }
 
   function update(time) {
@@ -630,7 +678,9 @@
     player.trail.push({ x: player.x, y: player.y, realm });
     if (player.trail.length > 8) player.trail.shift();
 
-    // Update separate Shadow Character (follows behind player with smooth easing)
+    // Update separate Shadow Character (follows behind player with smooth easing + own collision)
+    const prevSX = shadowChar.x;
+    const prevSY = shadowChar.y;
     const targetX = player.x - player.facing * shadowChar.followDistance;
     const targetY = player.y;
     shadowChar.vx = (targetX - shadowChar.x) * 0.1;
@@ -639,6 +689,7 @@
     shadowChar.y += shadowChar.vy;
     shadowChar.facing = player.facing;
     shadowChar.bobTime += 0.08;
+    resolveShadowCollisions(prevSX, prevSY);
 
     // Fall out of bounds
     if (player.y > HEIGHT + 40) {
