@@ -251,6 +251,7 @@
     vy: 0,
     facing: 1, // 1 = right, -1 = left
     onGround: false,
+    airJumps: 1,
     coyoteTimer: 0,
     jumpBuffer: 0,
     dashCooldown: 0,
@@ -295,6 +296,7 @@
     player.vx = 0;
     player.vy = 0;
     player.onGround = false;
+    player.airJumps = 1;
     player.coyoteTimer = 0;
     player.jumpBuffer = 0;
     player.dashCooldown = 0;
@@ -672,13 +674,15 @@
       player.jumpBuffer--;
     }
 
-    if (player.jumpBuffer > 0 && player.coyoteTimer > 0) {
+    if (player.jumpBuffer > 0 && (player.coyoteTimer > 0 || player.airJumps > 0)) {
+      const isAirJump = player.coyoteTimer <= 0;
+      if (isAirJump) player.airJumps--;
       player.vy = -player.jumpForce;
       player.onGround = false;
       player.coyoteTimer = 0;
       player.jumpBuffer = 0;
       sfx.jump();
-      spawnParticles(player.x + player.w / 2, player.y + player.h, "#e2e8f0", 6);
+      spawnParticles(player.x + player.w / 2, player.y + player.h, isAirJump ? "#38bdf8" : "#e2e8f0", 7);
     }
 
     // Gravity
@@ -719,6 +723,7 @@
           } else {
             player.vy = 0;
             player.onGround = true;
+            player.airJumps = 1;
             if (plat.dx) player.x += plat.dx;
             if (plat.dy) player.y += plat.dy;
             if (plat.crumble && !plat.crumbleTimer && !plat.respawnTimer) {
