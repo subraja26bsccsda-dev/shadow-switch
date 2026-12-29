@@ -267,6 +267,7 @@
     bobTime: 0,
   };
   let particles = [];
+  let swapEffect = null; // { x1, y1, x2, y2, life }
   let orbsState = [];
   const ambientMotes = Array.from({ length: 36 }, () => ({
     x: Math.random() * WIDTH,
@@ -371,7 +372,36 @@
         switchRealm();
       }
     }
-    if ((e.code === "KeyE" || e.code === "KeyF") && !e.repeat) {
+    if (e.code === "KeyE" && !e.repeat) {
+      if (gameState === "playing") {
+        const oldPX = player.x;
+        const oldPY = player.y;
+        const oldSX = shadowChar.x;
+        const oldSY = shadowChar.y;
+
+        // Exchange positions between player and shadow character
+        player.x = Math.max(0, Math.min(WIDTH - player.w, oldSX));
+        player.y = Math.max(0, Math.min(HEIGHT - player.h, oldSY));
+        player.vy = 0;
+
+        shadowChar.x = oldPX;
+        shadowChar.y = oldPY;
+
+        // Visual & audio feedback
+        sfx.switchLight();
+        transitionAlpha = 0.25;
+        spawnParticles(oldPX + player.w / 2, oldPY + player.h / 2, "#a855f7", 16);
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#38bdf8", 16);
+        swapEffect = {
+          x1: oldPX + player.w / 2,
+          y1: oldPY + player.h / 2,
+          x2: player.x + player.w / 2,
+          y2: player.y + player.h / 2,
+          life: 1,
+        };
+      }
+    }
+    if (e.code === "KeyF" && !e.repeat) {
       if (gameState === "playing" && player.dashCooldown <= 0) {
         player.dashTimer = 9;
         player.dashCooldown = 45;
@@ -423,6 +453,10 @@
   function update(time) {
     if (shakeTime > 0) shakeTime--;
     if (transitionAlpha > 0) transitionAlpha = Math.max(0, transitionAlpha - 0.04);
+    if (swapEffect) {
+      swapEffect.life -= 0.07;
+      if (swapEffect.life <= 0) swapEffect = null;
+    }
 
     // Update ambient motes
     for (const m of ambientMotes) {
@@ -945,6 +979,24 @@
     drawPortal(lvl.portal, allCollected, time);
     drawShadowCharacter();
     drawPlayer();
+
+    // Swap beam visual feedback
+    if (swapEffect) {
+      ctx.save();
+      ctx.globalAlpha = swapEffect.life;
+      const beamGrad = ctx.createLinearGradient(swapEffect.x1, swapEffect.y1, swapEffect.x2, swapEffect.y2);
+      beamGrad.addColorStop(0, "#a855f7");
+      beamGrad.addColorStop(1, "#38bdf8");
+      ctx.strokeStyle = beamGrad;
+      ctx.lineWidth = 4 * swapEffect.life;
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(swapEffect.x1, swapEffect.y1);
+      ctx.lineTo(swapEffect.x2, swapEffect.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Particles
     for (const p of particles) {
