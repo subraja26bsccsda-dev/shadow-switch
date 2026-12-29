@@ -5,6 +5,7 @@
   const hudLevel = document.getElementById("hud-level");
   const hudOrbs = document.getElementById("hud-orbs");
   const hudDeaths = document.getElementById("hud-deaths");
+  const hudTime = document.getElementById("hud-time");
   const hudRealm = document.getElementById("hud-realm");
   const muteBtn = document.getElementById("mute-btn");
 
@@ -220,6 +221,8 @@
   // --- Game State ---
   let currentLevelIdx = 0;
   let deaths = 0;
+  let elapsedMs = 0;
+  let lastFrameTime = null;
   let realm = "light"; // "light" | "shadow"
   let gameState = "playing"; // "playing" | "victory"
   let shakeTime = 0;
@@ -337,6 +340,12 @@
 
   function switchRealm() {
     if (gameState !== "playing") return;
+
+    if (lastFrameTime !== null) {
+      elapsedMs += Math.min(50, time - lastFrameTime);
+    }
+    lastFrameTime = time;
+    if (hudTime) hudTime.textContent = `${(elapsedMs / 1000).toFixed(1)}s`;
 
     // Smooth position-exchange animation
     if (swapAnim && swapAnim.active) {
@@ -551,6 +560,12 @@
     }
 
     if (gameState !== "playing") return;
+
+    if (lastFrameTime !== null) {
+      elapsedMs += Math.min(50, time - lastFrameTime);
+    }
+    lastFrameTime = time;
+    if (hudTime) hudTime.textContent = `${(elapsedMs / 1000).toFixed(1)}s`;
 
     // Smooth position-exchange animation
     if (swapAnim && swapAnim.active) {
@@ -1098,7 +1113,12 @@
 
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "500 18px 'Segoe UI', sans-serif";
-      ctx.fillText(`Total Deaths: ${deaths}  •  Press SPACE or Click to Play Again`, WIDTH / 2, HEIGHT / 2 + 24);
+      const secs = (elapsedMs / 1000).toFixed(1);
+      const stars = deaths === 0 ? "★★★" : deaths <= 3 ? "★★☆" : "★☆☆";
+      ctx.fillText(`Time: ${secs}s  •  Deaths: ${deaths}  •  Rating: ${stars}`, WIDTH / 2, HEIGHT / 2 + 22);
+      ctx.font = "400 15px 'Segoe UI', sans-serif";
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillText("Press SPACE or R to Play Again", WIDTH / 2, HEIGHT / 2 + 54);
       ctx.restore();
     }
   }
