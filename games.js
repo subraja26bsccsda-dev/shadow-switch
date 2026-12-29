@@ -250,8 +250,22 @@
     trail: [],
   };
 
-  let orbsState = [];
+  const shadowChar = {
+    // Position & Size
+    x: 24,
+    y: 420,
+    w: 28,
+    h: 36,
+    // Speed & Movement Properties
+    speed: 3.8,
+    followDistance: 46,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    bobTime: 0,
+  };
   let particles = [];
+  let orbsState = [];
   const ambientMotes = Array.from({ length: 36 }, () => ({
     x: Math.random() * WIDTH,
     y: Math.random() * HEIGHT,
@@ -272,7 +286,13 @@
     player.onGround = false;
     player.coyoteTimer = 0;
     player.jumpBuffer = 0;
+    player.animTime = 0;
     player.trail = [];
+    shadowChar.x = Math.max(8, lvl.start.x - shadowChar.followDistance);
+    shadowChar.y = lvl.start.y;
+    shadowChar.vx = 0;
+    shadowChar.vy = 0;
+    shadowChar.facing = 1;
     orbsState = lvl.orbs.map((o) => ({ ...o, collected: false }));
     particles = [];
     updateHUD();
@@ -490,6 +510,16 @@
     // Trail
     player.trail.push({ x: player.x, y: player.y, realm });
     if (player.trail.length > 8) player.trail.shift();
+
+    // Update separate Shadow Character (follows behind player with smooth easing)
+    const targetX = player.x - player.facing * shadowChar.followDistance;
+    const targetY = player.y;
+    shadowChar.vx = (targetX - shadowChar.x) * 0.1;
+    shadowChar.vy = (targetY - shadowChar.y) * 0.1;
+    shadowChar.x += shadowChar.vx;
+    shadowChar.y += shadowChar.vy;
+    shadowChar.facing = player.facing;
+    shadowChar.bobTime += 0.08;
 
     // Fall out of bounds
     if (player.y > HEIGHT + 40) {
@@ -718,6 +748,53 @@
     ctx.restore();
   }
 
+  function drawShadowCharacter() {
+    ctx.save();
+    const cx = shadowChar.x + shadowChar.w / 2;
+    const cy = shadowChar.y + shadowChar.h / 2 + Math.sin(shadowChar.bobTime) * 3;
+    ctx.translate(cx, cy);
+    ctx.scale(shadowChar.facing, 1);
+
+    // Dark shadow aura
+    ctx.shadowColor = "#581c87";
+    ctx.shadowBlur = 14;
+
+    // Wispy dark cloak
+    ctx.fillStyle = "#090612";
+    ctx.beginPath();
+    ctx.moveTo(-6, -4);
+    ctx.lineTo(-17, 6 + Math.cos(shadowChar.bobTime * 1.5) * 3);
+    ctx.lineTo(-11, 15);
+    ctx.lineTo(-3, 9);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dark torso
+    ctx.fillStyle = "#07050d";
+    ctx.strokeStyle = "#6b21a8";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(-9, -6, 18, 18);
+    ctx.strokeRect(-9, -6, 18, 18);
+
+    // Dark hood
+    ctx.fillRect(-10, -18, 20, 14);
+    ctx.strokeRect(-10, -18, 20, 14);
+
+    // Glowing shadow eyes
+    ctx.shadowColor = "#a855f7";
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = "#a855f7";
+    ctx.fillRect(1, -13, 6, 3);
+
+    // Dark lower wisps
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#1e1035";
+    ctx.fillRect(-7, 12, 4, 5);
+    ctx.fillRect(2, 12, 4, 5);
+
+    ctx.restore();
+  }
+
   function drawPlayer() {
     const accent = realm === "light" ? "#38bdf8" : "#c084fc";
     const bodyFill = realm === "light" ? "#e2e8f0" : "#1e1b2e";
@@ -827,6 +904,7 @@
 
     const allCollected = orbsState.every((o) => o.collected);
     drawPortal(lvl.portal, allCollected, time);
+    drawShadowCharacter();
     drawPlayer();
 
     // Particles
