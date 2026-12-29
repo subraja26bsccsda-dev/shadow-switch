@@ -228,15 +228,25 @@
   };
 
   const player = {
+    // Position & Size
     x: 60,
     y: 420,
     w: 28,
     h: 36,
+    // Speed & Physics Properties
+    speed: 4.6,
+    jumpForce: 11.4,
+    gravity: 0.56,
+    maxFallSpeed: 14,
+    friction: 0.72,
+    // Movement State
     vx: 0,
     vy: 0,
+    facing: 1, // 1 = right, -1 = left
     onGround: false,
     coyoteTimer: 0,
     jumpBuffer: 0,
+    animTime: 0,
     trail: [],
   };
 
@@ -405,14 +415,21 @@
     const lvl = LEVELS[currentLevelIdx];
 
     // Horizontal movement
-    const moveSpeed = 4.6;
     if (keys.left && !keys.right) {
-      player.vx = -moveSpeed;
+      player.vx = -player.speed;
+      player.facing = -1;
     } else if (keys.right && !keys.left) {
-      player.vx = moveSpeed;
+      player.vx = player.speed;
+      player.facing = 1;
     } else {
-      player.vx *= 0.72;
+      player.vx *= player.friction;
       if (Math.abs(player.vx) < 0.1) player.vx = 0;
+    }
+
+    if (Math.abs(player.vx) > 0.4 && player.onGround) {
+      player.animTime += 0.25;
+    } else {
+      player.animTime = 0;
     }
 
     // Coyote time & jump buffer
@@ -427,7 +444,7 @@
     }
 
     if (player.jumpBuffer > 0 && player.coyoteTimer > 0) {
-      player.vy = -11.4;
+      player.vy = -player.jumpForce;
       player.onGround = false;
       player.coyoteTimer = 0;
       player.jumpBuffer = 0;
@@ -436,7 +453,7 @@
     }
 
     // Gravity
-    player.vy = Math.min(player.vy + 0.56, 14);
+    player.vy = Math.min(player.vy + player.gravity, player.maxFallSpeed);
 
     // Move X & resolve
     player.x += player.vx;
@@ -702,29 +719,65 @@
   }
 
   function drawPlayer() {
+    const accent = realm === "light" ? "#38bdf8" : "#c084fc";
+    const bodyFill = realm === "light" ? "#e2e8f0" : "#1e1b2e";
+    const cloakFill = realm === "light" ? "#0284c7" : "#7e22ce";
+
     // Trail
     for (let i = 0; i < player.trail.length; i++) {
       const t = player.trail[i];
       ctx.save();
       ctx.globalAlpha = (i / player.trail.length) * 0.22;
-      ctx.fillStyle = t.realm === "light" ? "#0284c7" : "#c084fc";
-      ctx.fillRect(t.x, t.y, player.w, player.h);
+      ctx.fillStyle = t.realm === "light" ? "#38bdf8" : "#c084fc";
+      ctx.fillRect(t.x + 4, t.y + 4, player.w - 8, player.h - 8);
       ctx.restore();
     }
 
-    // Body
     ctx.save();
-    ctx.fillStyle = realm === "light" ? "#0f172a" : "#f8fafc";
-    ctx.strokeStyle = realm === "light" ? "#38bdf8" : "#c084fc";
-    ctx.lineWidth = 2.5;
-    ctx.fillRect(player.x, player.y, player.w, player.h);
-    ctx.strokeRect(player.x, player.y, player.w, player.h);
+    const cx = player.x + player.w / 2;
+    const cy = player.y + player.h / 2;
+    ctx.translate(cx, cy);
+    ctx.scale(player.facing, 1);
 
-    // Eyes
-    ctx.fillStyle = realm === "light" ? "#38bdf8" : "#9333ea";
-    const eyeOffsetX = player.vx >= 0 ? 15 : 5;
-    ctx.fillRect(player.x + eyeOffsetX, player.y + 10, 4, 6);
-    ctx.fillRect(player.x + eyeOffsetX + 6, player.y + 10, 4, 6);
+    // Subtle glow behind sprite so it stands out clearly on dark platforms
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 12;
+
+    // Flowing scarf / cape
+    const capeWave = Math.sin(player.animTime * 1.5) * 3;
+    ctx.fillStyle = cloakFill;
+    ctx.beginPath();
+    ctx.moveTo(-6, -4);
+    ctx.lineTo(-16, 4 + capeWave);
+    ctx.lineTo(-12, 12 + capeWave * 0.5);
+    ctx.lineTo(-4, 8);
+    ctx.closePath();
+    ctx.fill();
+
+    // Torso
+    ctx.fillStyle = bodyFill;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.fillRect(-9, -6, 18, 18);
+    ctx.strokeRect(-9, -6, 18, 18);
+
+    // Head / Hood
+    ctx.fillStyle = bodyFill;
+    ctx.fillRect(-10, -18, 20, 14);
+    ctx.strokeRect(-10, -18, 20, 14);
+
+    // Glowing Visor / Eyes
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = accent;
+    ctx.fillRect(1, -13, 7, 4);
+
+    // Legs (animated when running)
+    ctx.shadowBlur = 0;
+    const legOffset = player.onGround ? Math.sin(player.animTime * 2) * 3 : 2;
+    ctx.fillStyle = accent;
+    ctx.fillRect(-7, 12, 5, 6 + legOffset * 0.4);
+    ctx.fillRect(2, 12, 5, 6 - legOffset * 0.4);
+
     ctx.restore();
   }
 
