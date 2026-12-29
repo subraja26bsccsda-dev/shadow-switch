@@ -2,9 +2,11 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const hudScore = document.getElementById("hud-score");
+  const hudLives = document.getElementById("hud-lives");
   const hudLevel = document.getElementById("hud-level");
   const hudOrbs = document.getElementById("hud-orbs");
-  const hudDeaths = document.getElementById("hud-deaths");
+  const hudSwitch = document.getElementById("hud-switch");
   const hudTime = document.getElementById("hud-time");
   const hudRealm = document.getElementById("hud-realm");
   const muteBtn = document.getElementById("mute-btn");
@@ -221,6 +223,8 @@
   // --- Game State ---
   let currentLevelIdx = 0;
   let deaths = 0;
+  let score = 0;
+  let lives = 3;
   let elapsedMs = 0;
   let lastFrameTime = null;
   let realm = "light"; // "light" | "shadow"
@@ -321,9 +325,15 @@
   function updateHUD() {
     const lvl = LEVELS[currentLevelIdx];
     const collected = orbsState.filter((o) => o.collected).length;
+    if (hudScore) hudScore.textContent = String(score);
+    if (hudLives) hudLives.textContent = "♥".repeat(Math.max(0, lives)) || "0";
     hudLevel.textContent = `${currentLevelIdx + 1} / ${LEVELS.length}`;
     hudOrbs.textContent = `${collected} / ${orbsState.length}`;
-    hudDeaths.textContent = String(deaths);
+    if (hudSwitch) {
+      const switching = Boolean(swapAnim && swapAnim.active);
+      hudSwitch.textContent = switching ? "ACTIVE" : "READY";
+      hudSwitch.className = `value ${switching ? "realm-shadow" : "realm-light"}`;
+    }
     hudRealm.textContent = realm.toUpperCase();
     hudRealm.className = `value ${realm === "light" ? "realm-light" : "realm-shadow"}`;
   }
@@ -372,6 +382,7 @@
 
       if (t >= 1) {
         swapAnim = null;
+        updateHUD();
         spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#38bdf8", 10);
         spawnParticles(shadowChar.x + shadowChar.w / 2, shadowChar.y + shadowChar.h / 2, "#a855f7", 10);
       }
@@ -391,10 +402,18 @@
 
   function killPlayer() {
     deaths++;
+    lives--;
     shakeTime = 14;
     sfx.death();
     spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#f43f5e", 22);
-    loadLevel(currentLevelIdx);
+    if (lives <= 0) {
+      lives = 3;
+      score = 0;
+      elapsedMs = 0;
+      loadLevel(0);
+    } else {
+      loadLevel(currentLevelIdx);
+    }
   }
 
   // --- Input ---
@@ -593,6 +612,7 @@
 
       if (t >= 1) {
         swapAnim = null;
+        updateHUD();
         spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#38bdf8", 10);
         spawnParticles(shadowChar.x + shadowChar.w / 2, shadowChar.y + shadowChar.h / 2, "#a855f7", 10);
       }
@@ -777,6 +797,7 @@
       const dy = player.y + player.h / 2 - orb.y;
       if (Math.hypot(dx, dy) < 24) {
         orb.collected = true;
+        score += 100;
         sfx.orb();
         spawnParticles(orb.x, orb.y, orb.realm === "light" ? "#38bdf8" : "#c084fc", 16);
         updateHUD();
@@ -791,10 +812,12 @@
       const dx = player.x + player.w / 2 - px;
       const dy = player.y + player.h / 2 - py;
       if (Math.hypot(dx, dy) < 32) {
+        score += 500;
         sfx.win();
         if (currentLevelIdx + 1 < LEVELS.length) {
           loadLevel(currentLevelIdx + 1);
         } else {
+          updateHUD();
           gameState = "victory";
         }
       }
