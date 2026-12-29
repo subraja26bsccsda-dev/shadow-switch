@@ -4,6 +4,7 @@
 
   const hudScore = document.getElementById("hud-score");
   const hudLives = document.getElementById("hud-lives");
+  const hudState = document.getElementById("hud-state");
   const hudLevel = document.getElementById("hud-level");
   const hudOrbs = document.getElementById("hud-orbs");
   const hudSwitch = document.getElementById("hud-switch");
@@ -225,10 +226,11 @@
   let deaths = 0;
   let score = 0;
   let lives = 3;
+  let completedLevels = 0;
   let elapsedMs = 0;
   let lastFrameTime = null;
   let realm = "light"; // "light" | "shadow"
-  let gameState = "playing"; // "playing" | "victory"
+  let gameState = "start"; // "start" | "playing" | "paused" | "gameover" | "victory"
   let shakeTime = 0;
   let transitionAlpha = 0;
 
@@ -327,6 +329,7 @@
     const collected = orbsState.filter((o) => o.collected).length;
     if (hudScore) hudScore.textContent = String(score);
     if (hudLives) hudLives.textContent = "♥".repeat(Math.max(0, lives)) || "0";
+    if (hudState) hudState.textContent = gameState.toUpperCase();
     hudLevel.textContent = `${currentLevelIdx + 1} / ${LEVELS.length}`;
     hudOrbs.textContent = `${collected} / ${orbsState.length}`;
     if (hudSwitch) {
@@ -407,13 +410,22 @@
     sfx.death();
     spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#f43f5e", 22);
     if (lives <= 0) {
-      lives = 3;
-      score = 0;
-      elapsedMs = 0;
-      loadLevel(0);
+      gameState = "gameover";
+      updateHUD();
     } else {
       loadLevel(currentLevelIdx);
     }
+  }
+
+  function startNewRun() {
+    deaths = 0;
+    score = 0;
+    lives = 3;
+    completedLevels = 0;
+    elapsedMs = 0;
+    lastFrameTime = null;
+    gameState = "playing";
+    loadLevel(0);
   }
 
   // --- Input ---
@@ -428,12 +440,21 @@
       keys.up = true;
     }
     if ((e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") && !e.repeat) {
-      if (gameState === "victory") {
-        deaths = 0;
-        gameState = "playing";
-        loadLevel(0);
-      } else {
+      if (gameState === "start" || gameState === "gameover" || gameState === "victory") {
+        startNewRun();
+      } else if (gameState === "playing") {
         switchRealm();
+      }
+    }
+    if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat) {
+      if (gameState === "playing") {
+        gameState = "paused";
+        lastFrameTime = null;
+        updateHUD();
+      } else if (gameState === "paused") {
+        gameState = "playing";
+        lastFrameTime = null;
+        updateHUD();
       }
     }
     if (e.code === "KeyE" && !e.repeat) {
@@ -486,7 +507,46 @@
       }
     }
     if (e.code === "KeyR" && !e.repeat) {
-      if (gameState === "victory") {
+      if (gameState === "start") {
+      ctx.save();
+      ctx.fillStyle = "rgba(7, 9, 15, 0.78)";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 44px 'Segoe UI', sans-serif";
+      ctx.fillText("SHADOW SWITCH", WIDTH / 2, HEIGHT / 2 - 26);
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "500 18px 'Segoe UI', sans-serif";
+      ctx.fillText("Press SPACE or Click to Start", WIDTH / 2, HEIGHT / 2 + 18);
+      ctx.restore();
+    } else if (gameState === "paused") {
+      ctx.save();
+      ctx.fillStyle = "rgba(7, 9, 15, 0.68)";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 40px 'Segoe UI', sans-serif";
+      ctx.fillText("PAUSED", WIDTH / 2, HEIGHT / 2 - 12);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "500 16px 'Segoe UI', sans-serif";
+      ctx.fillText(`Completed Levels: ${completedLevels} / ${LEVELS.length}  •  Press P to Resume`, WIDTH / 2, HEIGHT / 2 + 24);
+      ctx.restore();
+    } else if (gameState === "gameover") {
+      ctx.save();
+      ctx.fillStyle = "rgba(7, 9, 15, 0.82)";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f43f5e";
+      ctx.font = "700 44px 'Segoe UI', sans-serif";
+      ctx.fillText("GAME OVER", WIDTH / 2, HEIGHT / 2 - 24);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "500 18px 'Segoe UI', sans-serif";
+      ctx.fillText(`Score: ${score}  •  Completed Levels: ${completedLevels} / ${LEVELS.length}`, WIDTH / 2, HEIGHT / 2 + 18);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "400 15px 'Segoe UI', sans-serif";
+      ctx.fillText("Press SPACE, R, or Click to Retry", WIDTH / 2, HEIGHT / 2 + 48);
+      ctx.restore();
+    } else if (gameState === "victory") {
         deaths = 0;
         gameState = "playing";
         loadLevel(0);
@@ -503,11 +563,9 @@
   });
 
   canvas.addEventListener("mousedown", () => {
-    if (gameState === "victory") {
-      deaths = 0;
-      gameState = "playing";
-      loadLevel(0);
-    } else {
+    if (gameState === "start" || gameState === "gameover" || gameState === "victory") {
+      startNewRun();
+    } else if (gameState === "playing") {
       switchRealm();
     }
   });
@@ -813,12 +871,13 @@
       const dy = player.y + player.h / 2 - py;
       if (Math.hypot(dx, dy) < 32) {
         score += 500;
+        completedLevels = Math.max(completedLevels, currentLevelIdx + 1);
         sfx.win();
         if (currentLevelIdx + 1 < LEVELS.length) {
           loadLevel(currentLevelIdx + 1);
         } else {
-          updateHUD();
           gameState = "victory";
+          updateHUD();
         }
       }
     }
@@ -1156,7 +1215,46 @@
     ctx.fillText(lvl.hint, 18, 48);
     ctx.restore();
 
-    if (gameState === "victory") {
+    if (gameState === "start") {
+      ctx.save();
+      ctx.fillStyle = "rgba(7, 9, 15, 0.78)";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 44px 'Segoe UI', sans-serif";
+      ctx.fillText("SHADOW SWITCH", WIDTH / 2, HEIGHT / 2 - 26);
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "500 18px 'Segoe UI', sans-serif";
+      ctx.fillText("Press SPACE or Click to Start", WIDTH / 2, HEIGHT / 2 + 18);
+      ctx.restore();
+    } else if (gameState === "paused") {
+      ctx.save();
+      ctx.fillStyle = "rgba(7, 9, 15, 0.68)";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 40px 'Segoe UI', sans-serif";
+      ctx.fillText("PAUSED", WIDTH / 2, HEIGHT / 2 - 12);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "500 16px 'Segoe UI', sans-serif";
+      ctx.fillText(`Completed Levels: ${completedLevels} / ${LEVELS.length}  •  Press P to Resume`, WIDTH / 2, HEIGHT / 2 + 24);
+      ctx.restore();
+    } else if (gameState === "gameover") {
+      ctx.save();
+      ctx.fillStyle = "rgba(7, 9, 15, 0.82)";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f43f5e";
+      ctx.font = "700 44px 'Segoe UI', sans-serif";
+      ctx.fillText("GAME OVER", WIDTH / 2, HEIGHT / 2 - 24);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "500 18px 'Segoe UI', sans-serif";
+      ctx.fillText(`Score: ${score}  •  Completed Levels: ${completedLevels} / ${LEVELS.length}`, WIDTH / 2, HEIGHT / 2 + 18);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "400 15px 'Segoe UI', sans-serif";
+      ctx.fillText("Press SPACE, R, or Click to Retry", WIDTH / 2, HEIGHT / 2 + 48);
+      ctx.restore();
+    } else if (gameState === "victory") {
       ctx.save();
       ctx.fillStyle = "rgba(7, 9, 15, 0.78)";
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
