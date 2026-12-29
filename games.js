@@ -247,6 +247,7 @@
   let currentLevelIdx = 0;
   let deaths = 0;
   let score = 0;
+  let bestScore = Number(localStorage.getItem("shadowSwitchBestScore") || 0);
   let lives = 3;
   let completedLevels = 0;
   let elapsedMs = 0;
@@ -425,6 +426,13 @@
     updateHUD();
   }
 
+  function updateBestScore() {
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem("shadowSwitchBestScore", String(bestScore));
+    }
+  }
+
   function killPlayer() {
     deaths++;
     lives--;
@@ -432,6 +440,7 @@
     sfx.death();
     spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#f43f5e", 22);
     if (lives <= 0) {
+      updateBestScore();
       gameState = "gameover";
       updateHUD();
     } else {
@@ -566,7 +575,7 @@
       ctx.fillText("GAME OVER", WIDTH / 2, HEIGHT / 2 - 24);
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "500 18px 'Segoe UI', sans-serif";
-      ctx.fillText(`Score: ${score}  •  Completed Levels: ${completedLevels} / ${LEVELS.length}`, WIDTH / 2, HEIGHT / 2 + 18);
+      ctx.fillText(`Score: ${score}  •  Best: ${bestScore}  •  Levels: ${completedLevels} / ${LEVELS.length}`, WIDTH / 2, HEIGHT / 2 + 18);
       ctx.fillStyle = "#94a3b8";
       ctx.font = "400 15px 'Segoe UI', sans-serif";
       ctx.fillText("Press SPACE, R, or Click to Retry", WIDTH / 2, HEIGHT / 2 + 48);
@@ -901,6 +910,7 @@
         if (currentLevelIdx + 1 < LEVELS.length) {
           loadLevel(currentLevelIdx + 1);
         } else {
+          updateBestScore();
           gameState = "victory";
           updateHUD();
         }
@@ -1274,7 +1284,7 @@
       ctx.fillText("GAME OVER", WIDTH / 2, HEIGHT / 2 - 24);
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "500 18px 'Segoe UI', sans-serif";
-      ctx.fillText(`Score: ${score}  •  Completed Levels: ${completedLevels} / ${LEVELS.length}`, WIDTH / 2, HEIGHT / 2 + 18);
+      ctx.fillText(`Score: ${score}  •  Best: ${bestScore}  •  Levels: ${completedLevels} / ${LEVELS.length}`, WIDTH / 2, HEIGHT / 2 + 18);
       ctx.fillStyle = "#94a3b8";
       ctx.font = "400 15px 'Segoe UI', sans-serif";
       ctx.fillText("Press SPACE, R, or Click to Retry", WIDTH / 2, HEIGHT / 2 + 48);
@@ -1293,7 +1303,7 @@
       ctx.font = "500 18px 'Segoe UI', sans-serif";
       const secs = (elapsedMs / 1000).toFixed(1);
       const stars = deaths === 0 ? "★★★" : deaths <= 3 ? "★★☆" : "★☆☆";
-      ctx.fillText(`Time: ${secs}s  •  Deaths: ${deaths}  •  Rating: ${stars}`, WIDTH / 2, HEIGHT / 2 + 22);
+      ctx.fillText(`Time: ${secs}s  •  Score: ${score}  •  Best: ${bestScore}  •  Rating: ${stars}`, WIDTH / 2, HEIGHT / 2 + 22);
       ctx.font = "400 15px 'Segoe UI', sans-serif";
       ctx.fillStyle = "#94a3b8";
       ctx.fillText("Press SPACE or R to Play Again", WIDTH / 2, HEIGHT / 2 + 54);
