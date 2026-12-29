@@ -90,12 +90,34 @@
       setTimeout(() => playTone(880, 0.14, "sine", 0.1, 1180), 60);
     },
     death: () => playTone(190, 0.28, "sawtooth", 0.14, 55),
+    blocked: () => {
+      playTone(140, 0.08, "square", 0.08, 110);
+      setTimeout(() => playTone(110, 0.1, "square", 0.08, 90), 85);
+    },
     win: () => {
       playTone(440, 0.12, "triangle", 0.12, 554);
       setTimeout(() => playTone(554, 0.12, "triangle", 0.12, 659), 90);
       setTimeout(() => playTone(659, 0.25, "triangle", 0.14, 880), 180);
     },
   };
+
+  // --- Procedural Dark-Ambient Background Music ---
+  let bgmStarted = false;
+  let bgmStep = 0;
+  const lightNotes = [220, 261.63, 329.63, 392, 329.63, 261.63];
+  const shadowNotes = [196, 233.08, 293.66, 349.23, 293.66, 233.08];
+
+  function startBGM() {
+    if (bgmStarted) return;
+    bgmStarted = true;
+    setInterval(() => {
+      if (muted || gameState !== "playing") return;
+      const scale = realm === "light" ? lightNotes : shadowNotes;
+      const freq = scale[bgmStep % scale.length];
+      playTone(freq, 0.42, "sine", 0.035);
+      bgmStep++;
+    }, 450);
+  }
 
   muteBtn.addEventListener("click", () => {
     muted = !muted;
@@ -418,6 +440,7 @@
   }
 
   function startNewRun() {
+    startBGM();
     deaths = 0;
     score = 0;
     lives = 3;
@@ -470,7 +493,9 @@
           !isSafePosition(targetSX, targetSY, shadowChar.w, shadowChar.h)
         ) {
           // Blocked: destination is inside a solid platform or hazard
-          spawnParticles(shadowChar.x + shadowChar.w / 2, shadowChar.y + shadowChar.h / 2, "#f43f5e", 8);
+          sfx.blocked();
+          shakeTime = 6;
+          spawnParticles(shadowChar.x + shadowChar.w / 2, shadowChar.y + shadowChar.h / 2, "#f43f5e", 10);
           return;
         }
 
