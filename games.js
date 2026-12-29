@@ -150,7 +150,7 @@
         { x: 0, y: 480, w: 170, h: 60, realm: "both" },
         { x: 230, y: 440, w: 110, h: 20, realm: "light" },
         { x: 390, y: 380, w: 110, h: 20, realm: "shadow", moveX: 45, moveSpeed: 0.0022 },
-        { x: 550, y: 320, w: 110, h: 20, realm: "light" },
+        { x: 550, y: 320, w: 110, h: 20, realm: "light", crumble: true },
         { x: 710, y: 390, w: 100, h: 20, realm: "shadow" },
         { x: 810, y: 480, w: 150, h: 60, realm: "both" },
       ],
@@ -174,7 +174,7 @@
         { x: 0, y: 480, w: 180, h: 60, realm: "both" },
         { x: 210, y: 410, w: 120, h: 20, realm: "light", bounce: true },
         { x: 90, y: 330, w: 120, h: 20, realm: "shadow" },
-        { x: 230, y: 250, w: 120, h: 20, realm: "light" },
+        { x: 230, y: 250, w: 120, h: 20, realm: "light", crumble: true },
         { x: 410, y: 200, w: 160, h: 20, realm: "both", moveY: 28, moveSpeed: 0.002 },
         { x: 620, y: 260, w: 120, h: 20, realm: "shadow" },
         { x: 780, y: 480, w: 180, h: 60, realm: "both" },
@@ -201,7 +201,7 @@
         { x: 190, y: 290, w: 100, h: 18, realm: "shadow" },
         { x: 360, y: 220, w: 120, h: 18, realm: "light" },
         { x: 540, y: 260, w: 110, h: 18, realm: "shadow", moveX: 50, moveSpeed: 0.0025 },
-        { x: 690, y: 200, w: 110, h: 18, realm: "light" },
+        { x: 690, y: 200, w: 110, h: 18, realm: "light", crumble: true },
         { x: 820, y: 190, w: 140, h: 22, realm: "both" },
       ],
       hazards: [
@@ -306,6 +306,11 @@
     shadowChar.vx = 0;
     shadowChar.vy = 0;
     shadowChar.facing = 1;
+    // Reset crumbling platforms
+    for (const plat of lvl.platforms) {
+      plat.crumbleTimer = 0;
+      plat.respawnTimer = 0;
+    }
     orbsState = lvl.orbs.map((o) => ({ ...o, collected: false }));
     particles = [];
     updateHUD();
@@ -488,6 +493,7 @@
 
   // --- Physics & Collision ---
   function isSolid(obj) {
+    if (obj.respawnTimer && obj.respawnTimer > 0) return false;
     return obj.realm === "both" || obj.realm === realm;
   }
 
@@ -607,6 +613,17 @@
       }
       plat.dx = plat.x - prevX;
       plat.dy = plat.y - prevY;
+
+      // Disappearing / crumbling platform timers
+      if (plat.crumbleTimer > 0) {
+        plat.crumbleTimer--;
+        if (plat.crumbleTimer === 0) {
+          plat.respawnTimer = 110;
+          spawnParticles(plat.x + plat.w / 2, plat.y + plat.h / 2, "#f59e0b", 10);
+        }
+      } else if (plat.respawnTimer > 0) {
+        plat.respawnTimer--;
+      }
     }
 
     // Update moving hazards / obstacles
@@ -704,6 +721,9 @@
             player.onGround = true;
             if (plat.dx) player.x += plat.dx;
             if (plat.dy) player.y += plat.dy;
+            if (plat.crumble && !plat.crumbleTimer && !plat.respawnTimer) {
+              plat.crumbleTimer = 32;
+            }
           }
         } else if (player.vy < 0) {
           player.y = plat.y + plat.h;
@@ -880,8 +900,8 @@
     ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
 
     if (solid) {
-      // Glowing top rim (emerald for bounce pads)
-      ctx.fillStyle = plat.bounce ? "#10b981" : rimColor;
+      // Glowing top rim (emerald for bounce pads, amber for crumbling)
+      ctx.fillStyle = plat.bounce ? "#10b981" : plat.crumble ? "#f59e0b" : rimColor;
       ctx.fillRect(plat.x, plat.y, plat.w, 3);
 
       // Subtle inner bevel
